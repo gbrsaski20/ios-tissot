@@ -117,10 +117,13 @@ are declared by `size` and placed dynamically by the bootloader, exactly as on t
 
 ## Not done yet
 
-- **Touch.** The Synaptics RMI4 driver (patch 0976) talks to `0x20`; the Mi A1 has a
-  FocalTech FT5435 at `0x38` on the same bus with the same reset/ATTN pins. The QUP I2C
-  code, the reset sequence and the HID plumbing are reusable; the register protocol is
-  not. `vincetouch=0` keeps it off.
+- **Touch — implemented, untested.** Patch 1020 adds a FocalTech FT5435 driver to the
+  same file: same QUP3 bus (`0x78b7000`), same reset/ATTN pins (GPIO 64/65) and the same
+  `sweet_hid_touch` plumbing as the vince's Synaptics TDDI, but the FT5x06 register
+  protocol (0x02 = number of points, 0x03 = six bytes per point, 0xA5 = power mode,
+  chip id at 0xA3; expect 0x54). `python3 tools/mk_tissot_touch.py` regenerates the patch
+  from 0976's content and validates it with `git apply --check`.
+  `vincetouch=0` still turns touch off.
 - **Buttons.** Power/volume are the same PMI8950 PON + TLMM paths; untested here.
 - **GPU firmware.** `a530_pm4.fw`, `a530_pfp.fw`, `a506_zap.mdt/.b02` must be pulled from
   your own Mi A1 (`vince/tools/vince-gpu-fw.py`); the Adreno 506 is the same part.
