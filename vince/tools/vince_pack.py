@@ -34,6 +34,7 @@ CMDLINE = (b"androidboot.hardware=qcom msm_rtb.filter=0x237 ehci-hcd.park=3 "
 # Where LK puts the ramdisk in the measured runs (M1/M2) and where xnu's RAM starts: the payload must fit between
 LK_RAMDISK_PA = 0x13600000
 DEFAULT_CMDLINE = 'debug=0xc serial=3 cpus=1 keepsyms=1'
+DEVICE_NAME = b'vince-m3b'          # header name field; set from --device in main()
 
 
 def pad(b):
@@ -44,7 +45,7 @@ def make_boot_img(loader_image, dtb, ramdisk):
     kz = gzip.compress(loader_image, 9, mtime=0) + dtb
     h = b"ANDROID!"
     h += struct.pack("<10I", len(kz), KERNEL_ADDR, len(ramdisk), RAMDISK_ADDR, 0, SECOND_ADDR, TAGS_ADDR, PAGE, 0, OS_VERSION)
-    h += b"vince-m3b".ljust(16, b"\0")
+    h += DEVICE_NAME.ljust(16, b"\0")
     h += CMDLINE.ljust(512, b"\0")
     sha = hashlib.sha1()
     for blob in (kz, ramdisk, b""):
@@ -69,6 +70,8 @@ def main():
     a = ap.parse_args()
 
     mkadt_vince.use_device(a.device)
+    global DEVICE_NAME
+    DEVICE_NAME = (a.device + '-m3b').encode()
     pre = os.path.join(HERE, '..', 'prebuilt')
     if not a.loader:
         for name in ('loader-%s.Image' % a.device, 'loader.Image'):
