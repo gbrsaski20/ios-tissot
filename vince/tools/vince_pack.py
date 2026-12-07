@@ -62,9 +62,23 @@ def main():
     ap.add_argument('out')
     ap.add_argument('--cmdline', default=DEFAULT_CMDLINE)
     ap.add_argument('--ramdisk', help='root image for md0 (boot with rd=md0), optional')
-    ap.add_argument('--loader', default=os.path.join(HERE, '..', 'prebuilt', 'loader.Image'))
-    ap.add_argument('--dtb', default=os.path.join(HERE, '..', 'prebuilt', 'stock-appended.dtb'))
+    ap.add_argument('--device', default=os.environ.get('SWEET_DEVICE', 'vince'),
+                    choices=sorted(mkadt_vince.DEVICES), help='board: vince (Redmi 5 Plus) or tissot (Mi A1)')
+    ap.add_argument('--loader', help='loader Image (default: prebuilt/loader-<device>.Image)')
+    ap.add_argument('--dtb', help='stock device tree LK wants (default: prebuilt/<device>-appended.dtb)')
     a = ap.parse_args()
+
+    mkadt_vince.use_device(a.device)
+    pre = os.path.join(HERE, '..', 'prebuilt')
+    if not a.loader:
+        for name in ('loader-%s.Image' % a.device, 'loader.Image'):
+            if os.path.exists(os.path.join(pre, name)):
+                a.loader = os.path.join(pre, name)
+                break
+        else:
+            sys.exit('no loader Image in %s: build vince/shim (workflow shim.yml) and copy it there' % pre)
+    if not a.dtb:
+        a.dtb = os.path.join(pre, '%s-appended.dtb' % a.device)
 
     loader = open(a.loader, 'rb').read()
     assert loader[56:60] == b'ARM\x64', 'loader is not an arm64 Image'
@@ -72,7 +86,7 @@ def main():
     assert dtb[:4] == b'\xd0\x0d\xfe\xed', 'dtb is not a flattened device tree'
 
     with tempfile.TemporaryDirectory() as td:
-        adt_path = os.path.join(td, 'vince.adt')
+        adt_path = os.path.join(td, '%s.adt' % a.device)
         open(adt_path, 'wb').write(adt.serialize(mkadt_vince.build()))
         payload, info = mkpayload.build(a.kernel, adt_path, a.cmdline, a.ramdisk)
 

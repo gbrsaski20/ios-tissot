@@ -1,0 +1,67 @@
+name: shim
+
+# Builds the XNU loader (the bare-metal iBoot stand-in that LK starts) for both
+# MSM8953 boards. vince/shim/build.sh needs clang + ld.lld + llvm-objcopy, which
+# is why this runs on Linux and not on the Windows machine that packs the image.
+#
+#   loader-vince.Image    1080x2160 console (Redmi 5 Plus)
+#   loader-tissot.Image   1080x1920 console (Mi A1)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, vince, tissot]
+    paths:
+      - "vince/shim/**"
+      - ".github/workflows/shim.yml"
+
+jobs:
+  loader:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang lld llvm
+          # the versioned llvm-* tools are not always symlinked without a version
+          for t in objcopy readelf; do
+            if ! command -v llvm-$t >/dev/null; then
+              src=$(ls /usr/bin/llvm-$t-* 2>/dev/null | sort -V | tail -1)
+              sudo ln -sf "$src" /usr/bin/llvm-$t
+            fi
+          done
+          clang --version | head -1
+          ld.lld --version
+          llvm-objcopy --version | head -1
+
+      - name: Build loader (vince, 1080x2160)
+        run: bash vince/shim/build.sh out-vince
+
+      - name: Build loader (tissot, 1080x1920)
+        run: EXTRA_CFLAGS="-DPANEL_H=1920" bash vince/shim/build.sh out-tissot
+
+      - name: Sanity check both images
+        run: |
+          python3 - <<'PY'
+          import struct, sys
+          want = {'out-vince/loader.Image': 2160, 'out-tissot/loader.Image': 1920}
+          for path in want:
+              b = open(path, 'rb').read()
+              assert b[56:60] == b'ARM\x64', (path, 'bad arm64 Image magic')
+              assert struct.unpack_from('<Q', b, 16)[0] == len(b), (path, 'image_size != file size')
+              print(path, len(b), 'bytes')
+          PY
+
+      - name: Collect
+        run: |
+          mkdir -p out
+          cp out-vince/loader.Image out/loader-vince.Image
+          cp out-tissot/loader.Image out/loader-tissot.Image
+          (cd out && shasum -a 256 *.Image > SHA256SUMS && cat SHA256SUMS)
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: loader
+          path: out/

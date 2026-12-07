@@ -32,10 +32,39 @@ GICD, GICD_SIZE = 0x0b000000, 0x1000
 GICC, GICC_SIZE = 0x0b002000, 0x1000
 TIMEBASE = 19200000
 VTIMER_INTID = 20	# Qualcomm PPI numbering on this SoC: virtual timer INTID 20 (measured in M2)
-# Splash buffer LK leaves lit: 1080x2160, packed 24 bpp (bytes B,G,R), stride 3240
-FB, FB_SIZE = 0x90001000, 0x6ad000
-FB_W, FB_H, FB_STRIDE = 1080, 2160, 3240
-SWEET_ECID = 0x56494e4345000001  # 'VINCE' + 1, synthetic
+
+# Per-board constants. vince (Redmi 5 Plus) and tissot (Mi A1) are the same MSM8953, so
+# everything above is shared; only the panel and the identity strings differ.
+DEVICES = {
+    'vince': dict(
+        fb_h=2160, fb_size=0x6ad000,
+        ecid=0x56494e4345000001,             # 'VINCE' + 1, synthetic
+        compatible='xiaomi,vince', firmware='vince-loader',
+    ),
+    'tissot': dict(
+        fb_h=1920, fb_size=0x5ee000,         # 3240 * 1920
+        ecid=0x544953534f540001,             # 'TISSOT' + 1, synthetic
+        compatible='xiaomi,tissot', firmware='tissot-loader',
+    ),
+}
+DEVICE = os.environ.get('SWEET_DEVICE', 'vince')
+
+
+def use_device(name):
+    """Select the board: sets the module-level constants the packer/ADT code reads."""
+    global DEVICE, FB_SIZE, FB_H, SWEET_ECID, COMPATIBLE, FIRMWARE
+    if name not in DEVICES:
+        raise SystemExit('unknown device %r (have: %s)' % (name, ', '.join(DEVICES)))
+    d = DEVICES[name]
+    DEVICE = name
+    FB_SIZE, FB_H = d['fb_size'], d['fb_h']
+    SWEET_ECID, COMPATIBLE, FIRMWARE = d['ecid'], d['compatible'], d['firmware']
+    return d
+
+
+# Splash buffer LK leaves lit: 1080x<FB_H>, packed 24 bpp (bytes B,G,R), stride 3240
+FB, FB_W, FB_STRIDE = 0x90001000, 1080, 3240
+use_device(DEVICE)
 
 
 def build(seed=None):
@@ -49,8 +78,8 @@ def build(seed=None):
         ('dram-size', u64(MEM_SIZE)),
         ('random-seed', seed),
         ('debug-enabled', u32(1)),
-        ('firmware-version', cstr('vince-loader')),
-        ('system-firmware-version', cstr('vince-loader')),
+        ('firmware-version', cstr(FIRMWARE)),
+        ('system-firmware-version', cstr(FIRMWARE)),
         ('boot-manifest-hash', BOOT_MANIFEST_HASH),
         ('crypto-hash-method', cstr('sha2-384')),
         ('display-scale', u32(3)),
@@ -136,7 +165,7 @@ def build(seed=None):
 
     return node('device-tree', [
         ph(),
-        ('compatible', cstr('D22AP') + cstr('iPhone10,3') + cstr('xiaomi,vince') + cstr('xiaomi,sweet') +
+        ('compatible', cstr('D22AP') + cstr('iPhone10,3') + cstr(COMPATIBLE) + cstr('xiaomi,sweet') +
          cstr('qcom,msm8953') + cstr('AppleARM')),
         ('model', cstr('iPhone10,3')),
         ('target-type', cstr('D22')),

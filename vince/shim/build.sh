@@ -7,7 +7,7 @@ OUT=${1:-out}
 mkdir -p "$OUT"
 CFLAGS="--target=aarch64-none-elf -O2 -Wall -Wextra -ffreestanding -nostdlib -fno-pic -fno-pie \
  -mgeneral-regs-only -mstrict-align -fno-stack-protector -fno-builtin -fno-asynchronous-unwind-tables \
- -fno-jump-tables"
+ -fno-jump-tables ${EXTRA_CFLAGS:-}"
 clang $CFLAGS -c start.S -o "$OUT/start.o"
 for f in loader console fdt; do
 	clang $CFLAGS -c $f.c -o "$OUT/$f.o"

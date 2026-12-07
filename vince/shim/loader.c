@@ -14,10 +14,16 @@
 #include "console.h"
 #include "fdt.h"
 
-#define FB_BASE		0x90001000UL	/* LK splash buffer, 1080x2160, packed 24 bpp, stride 3240 */
+#define FB_BASE		0x90001000UL	/* LK splash buffer, packed 24 bpp, stride 3240 */
+#ifndef PANEL_W
 #define PANEL_W		1080
-#define PANEL_H		2160
+#endif
+#ifndef PANEL_H
+#define PANEL_H		2160		/* vince 1080x2160; tissot builds with -DPANEL_H=1920 */
+#endif
+#ifndef PANEL_STRIDE
 #define PANEL_STRIDE	3240
+#endif
 
 #define WHITE	0xffffffffU
 #define YELLOW	0xffffff00U
