@@ -89,17 +89,31 @@ Nothing is flashed: only `userdata` ever receives the iOS root
 (`fastboot flash -S 512M userdata ios16-root.simg`), and `boot`/`recovery`/`system` stay
 Android.
 
+## Verified from the phone's own device tree
+
+The stock Mi A1 DT (`vince/prebuilt/tissot-appended.dtb`, dumped with `tools/dtbdump.py`)
+settles the two facts the port depends on:
+
+```
+/reserved-memory/dfps_data_mem@90000000      reg <0x0 0x90000000 0x0 0x1000>
+/reserved-memory/splash_region@0x90001000    reg <0x0 0x90001000 0x0 0x13ff000>   label "cont_splash_mem"
+.../qcom,mdss_dsi_otm1911_fhd_video           panel-width <0x438 = 1080>  panel-height <0x780 = 1920>
+                                              qcom,mdss-dsi-bpp <0x18 = 24>  framerate <60>
+```
+
+So the splash buffer really is at **0x90001000** (the first 4 KiB at 0x90000000 belong to
+`dfps_data_mem`), the panel really is **1080x1920 at 24 bpp**, and the Adreno 506 is the
+same part as on the vince. The reserved-memory pools (venus, secure, qseecom, adsp, gpu)
+are declared by `size` and placed dynamically by the bootloader, exactly as on the vince.
+
 ## Assumptions that hardware still has to confirm
 
-1. **The LK splash buffer is at `0x90001000`, 3240-byte stride, packed 24 bpp** — taken
-   from `msm8953.dtsi`'s `cont_splash_mem` (`0x90001000`, size `0x13ff000`) and from the
-   vince build, which uses the same LK family. If the Mi A1's LK places it elsewhere, the
-   first thing to do is read the framebuffer address out of the bootloader or from a
-   running Android (`/sys/class/graphics/fb0`, `dmesg | grep -i splash`).
-2. **LK brings the panel up itself** (same as vince): there is no MDP/DSI driver in the
-   kernel, the kernel writes into the buffer LK leaves scanned out. If the Mi A1's panel
-   is not initialised by LK, the screen stays black even though the kernel boots.
-3. **`userdata` is the iOS root partition** on the Mi A1 too (`emmcroot=` defaults to it).
+1. **LK brings the panel up itself** (same as vince): there is no MDP/DSI driver in the
+   kernel, the kernel writes into the buffer LK leaves scanned out at 0x90001000. If the
+   Mi A1's LK does not light the panel, the screen stays black even though the kernel boots.
+2. **`userdata` is the iOS root partition** on the Mi A1 too (`emmcroot=` defaults to it).
+3. **The splash buffer is packed B,G,R** like the vince's — the 24 bpp panel mode is
+   confirmed, the byte order is inherited from the same LK family.
 
 ## Not done yet
 
